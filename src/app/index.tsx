@@ -15,7 +15,7 @@ function openTrip(id: string) {
   router.push({ pathname: '/trips/[id]', params: { id } });
 }
 
-function FeaturedTrip({ trip }: { trip: Trip }) {
+function FeaturedTrip({ trip, badge }: { trip: Trip; badge: string }) {
   const completed = trip.activities.filter((activity) => activity.completed).length;
 
   return (
@@ -32,7 +32,7 @@ function FeaturedTrip({ trip }: { trip: Trip }) {
       <View style={styles.featureTop}>
         <View style={styles.featureBadge}>
           <View style={styles.badgeDot} />
-          <Text style={styles.featureBadgeText}>UP NEXT</Text>
+          <Text style={styles.featureBadgeText}>{badge}</Text>
         </View>
         <View style={styles.featureArrow}>
           <AppIcon name={arrowIcon} color={palette.forest} size={17} />
@@ -85,21 +85,43 @@ function TripListItem({ trip }: { trip: Trip }) {
 }
 
 export default function HomeScreen() {
-  const { trips, isReady, storageError } = useTrips();
-  const upcomingTrips = useMemo(
-    () =>
-      trips
-        .filter((trip) => trip.endDate >= toDateKey(new Date()))
-        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
-    [trips],
-  );
-  const featuredTrip = upcomingTrips[0];
+  const { trips, isLoading, loadError, storageError, retryLoad } = useTrips();
+  const today = toDateKey(new Date());
+  const sortedTrips = useMemo(() => {
+    const inProgressOrUpcoming = trips
+      .filter((trip) => trip.endDate >= today)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const past = trips
+      .filter((trip) => trip.endDate < today)
+      .sort((a, b) => b.startDate.localeCompare(a.startDate));
+    return [...inProgressOrUpcoming, ...past];
+  }, [trips, today]);
+  const featuredTrip = sortedTrips[0];
+  const otherTrips = featuredTrip ? sortedTrips.filter((trip) => trip.id !== featuredTrip.id) : [];
+  const featuredBadge = featuredTrip
+    ? featuredTrip.endDate < today
+      ? 'PAST TRIP'
+      : featuredTrip.startDate <= today
+        ? 'IN PROGRESS'
+        : 'UP NEXT'
+    : 'UP NEXT';
 
-  if (!isReady) {
+  if (isLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={palette.forest} />
         <Text style={styles.loadingText}>Getting your trips ready…</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View style={styles.loadErrorScreen}>
+        <View style={styles.emptyIcon}><AppIcon name={pinIcon} color={palette.forest} size={22} /></View>
+        <Text style={styles.emptyTitle}>Your trips are safe on this device</Text>
+        <Text style={styles.emptyCopy}>{loadError}</Text>
+        <ActionButton title="Try again" onPress={() => void retryLoad()} icon={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }} />
       </View>
     );
   }
@@ -129,8 +151,11 @@ export default function HomeScreen() {
 
       {featuredTrip ? (
         <View style={styles.featuredSection}>
-          <SectionHeading title="Your next escape" detail={`${upcomingTrips.length} trips`} />
-          <FeaturedTrip trip={featuredTrip} />
+          <SectionHeading
+            title={featuredTrip.endDate < today ? 'Your adventures' : 'Your next escape'}
+            detail={`${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}`}
+          />
+          <FeaturedTrip trip={featuredTrip} badge={featuredBadge} />
         </View>
       ) : (
         <View style={styles.emptyCard}>
@@ -141,17 +166,17 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {upcomingTrips.length > 1 ? (
+      {otherTrips.length > 0 ? (
         <View style={styles.tripListSection}>
           <View style={styles.listHeading}>
-            <SectionHeading title="On the horizon" />
+            <SectionHeading title="All your trips" />
             <Pressable accessibilityRole="button" onPress={() => router.push('/create-trip')} style={styles.smallAdd}>
               <AppIcon name={plusIcon} color={palette.forest} size={16} />
               <Text style={styles.smallAddText}>Add trip</Text>
             </Pressable>
           </View>
           <View style={styles.tripList}>
-            {upcomingTrips.slice(1).map((trip) => (
+            {otherTrips.map((trip) => (
               <View key={trip.id}>
                 <TripListItem trip={trip} />
               </View>
@@ -178,6 +203,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.xl, paddingTop: space.base, paddingBottom: space.xxxl, gap: space.xxl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: palette.canvas },
   loadingText: { color: palette.muted, fontSize: 14 },
+  loadErrorScreen: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.md, backgroundColor: palette.canvas },
   topLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   brandMark: { width: 32, height: 32, borderRadius: 12, backgroundColor: palette.forest, alignItems: 'center', justifyContent: 'center' },
   brandInitial: { color: palette.lime, fontFamily: fonts.display, fontSize: 23, fontWeight: '700', lineHeight: 27 },

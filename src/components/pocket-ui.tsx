@@ -101,21 +101,25 @@ export function IconButton({
   onPress,
   color = palette.ink,
   background = palette.paper,
+  disabled = false,
 }: {
   name: SymbolNames;
   label: string;
   onPress: () => void;
   color?: string;
   background?: string;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       hitSlop={6}
+      disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: palette.line }}
-      style={({ pressed }) => [styles.iconButton, { backgroundColor: background }, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.iconButton, { backgroundColor: background }, disabled && styles.disabled, pressed && styles.pressed]}>
       <AppIcon name={name} color={color} size={18} />
     </Pressable>
   );

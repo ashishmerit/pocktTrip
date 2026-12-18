@@ -1,56 +1,83 @@
-# Welcome to your Expo app 👋
+# PocketTrip
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+PocketTrip is a mobile-first trip planner for keeping travel plans and day-by-day activities together. Create trips, organize activities by date and time, and track what is complete from one simple interface.
+
+The current version is a local-first MVP for iOS and Android. Trip information is stored on the device; the app does not currently use a backend, accounts, or in-app AI planning.
+
+## What you can do
+
+- Create a trip with a destination, start date, and end date.
+- Browse saved trips on the home screen. Current and upcoming trips are shown first, followed by past trips.
+- Open a trip to see its dates and itinerary.
+- Add activities with a title, date, and optional time. Activity dates must fall within the trip.
+- Edit, complete, or delete activities.
+- Delete a trip and all of its activities.
+- Keep trip data between launches with on-device storage.
+
+Forms validate required fields and date ranges. The app provides loading, empty, and storage-error states, including a retry option when saved data cannot be read.
+
+## Technology
+
+- [Expo](https://expo.dev/) SDK 58 and [React Native](https://reactnative.dev/)
+- TypeScript
+- [Expo Router](https://docs.expo.dev/router/introduction/) for file-based navigation
+- [AsyncStorage](https://react-native-async-storage.github.io/async-storage/) for local persistence
+- Expo UI date and time pickers
+
+## Requirements
+
+- Node.js compatible with the installed Expo SDK
+- npm
+- [Expo Go](https://expo.dev/go) on a device, or an iOS Simulator / Android Emulator
 
 ## Get started
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Scan the QR code with Expo Go, or use the Expo CLI prompts to open an available simulator or emulator. For platform-specific development, start with `npm run ios` or `npm run android` when the corresponding simulator or emulator is configured. Expo Go is the supported preview target; this repository does not include generated native `ios/` or `android/` projects.
 
-### Other setup steps
+## Project structure
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```text
+src/
+  app/                  Expo Router screens and navigation layout
+    index.tsx           Home and saved trips
+    create-trip.tsx     Create trip form
+    trips/[id].tsx      Trip details and activities
+  components/           Shared interface components
+  constants/            Theme and design tokens
+  contexts/             Trip state and persistence
+  data/                 Trip and activity types and helpers
+assets/                 App icons, splash art, and other bundled assets
+```
 
-## Learn more
+Trip records and activities are managed in the trips context. The context loads and validates stored records on startup and writes changes to AsyncStorage. Dates are represented as calendar-day keys so trip-day comparisons do not depend on the device's time zone.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Development checks
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx tsc --noEmit
+npx eslint . --max-warnings=0
+```
 
-## Join the community
+You can also export a JavaScript bundle for either platform:
 
-Join our community of developers creating universal apps.
+```bash
+npx expo export --platform ios
+npx expo export --platform android
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## AI-assisted development
+
+OpenAI Codex is used as an AI coding agent during development to help inspect the project, plan work, implement changes, and run checks. PocketTrip is AI-assisted software development; Codex has contributed to the code and documentation. The current app itself does not call an AI service, send trip data to one, or generate itineraries.
+
+## Current scope
+
+PocketTrip is intentionally local-only at this stage. There is no account system, cloud synchronization, shared itinerary, or backend. Data is stored on the device, so it is not synchronized across devices. The app currently supports manually entered trips and activities.
+
+## License
+
+See [LICENSE](LICENSE).

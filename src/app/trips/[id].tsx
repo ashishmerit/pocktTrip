@@ -5,14 +5,14 @@ import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pre
 
 import { ActionButton, AppIcon, Eyebrow, FormField, IconButton, SectionHeading } from '@/components/pocket-ui';
 import { useTrips } from '@/contexts/trips-context';
-import { formatDate, formatDateRange, fromDateKey, toDateKey, type Activity } from '@/data/trips';
+import { formatDate, formatDateRange, fromDateKey, isValidDateKey, toDateKey, type Activity } from '@/data/trips';
 import { fonts, palette, radius, shadows, space, typography } from '@/constants/pockettrip-theme';
 
 type PickerTarget = 'date' | 'time' | null;
 
 export default function TripDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { trips, isReady, storageError, saveActivity, deleteActivity } = useTrips();
+  const { trips, isLoading, loadError, retryLoad, storageError, saveActivity, deleteActivity, deleteTrip } = useTrips();
   const trip = trips.find((item) => item.id === id);
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -21,6 +21,8 @@ export default function TripDetailsScreen() {
   const [activityTime, setActivityTime] = useState('');
   const [pickerTarget, setPickerTarget] = useState<PickerTarget>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSavingActivity, setIsSavingActivity] = useState(false);
+  const [isDeletingTrip, setIsDeletingTrip] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const activities = useMemo(() => {
@@ -40,8 +42,17 @@ export default function TripDetailsScreen() {
     return () => cancelAnimationFrame(frame);
   }, [isEditing]);
 
-  if (!isReady) {
-    return <View style={styles.loading}><ActivityIndicator color={palette.forest} /></View>;
+  if (isLoading) {
+    return <View style={styles.loading}><ActivityIndicator color={palette.forest} /><Text style={styles.notFoundCopy}>Loading your trip…</Text></View>;
+  }
+  if (loadError) {
+    return (
+      <View style={styles.notFound}>
+        <Text style={styles.notFoundTitle}>Could not open this trip</Text>
+        <Text style={styles.notFoundCopy}>{loadError}</Text>
+        <ActionButton title="Try again" onPress={() => void retryLoad()} icon={{ ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' }} />
+      </View>
+    );
   }
   if (!trip) {
     return (
@@ -83,8 +94,16 @@ export default function TripDetailsScreen() {
       setFormError('Give this moment a title first.');
       return;
     }
-    if (activityDate < currentTrip.startDate || activityDate > currentTrip.endDate) {
+    if (title.trim().length > 120) {
+      setFormError('Keep the activity title under 120 characters.');
+      return;
+    }
+    if (!isValidDateKey(activityDate) || activityDate < currentTrip.startDate || activityDate > currentTrip.endDate) {
       setFormError('Choose a date within your trip.');
+      return;
+    }
+    if (activityTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(activityTime)) {
+      setFormError('Choose a valid activity time.');
       return;
     }
     const activity: Activity = {
@@ -94,7 +113,9 @@ export default function TripDetailsScreen() {
       ...(activityTime ? { time: activityTime } : {}),
       completed: currentTrip.activities.find((item) => item.id === editingId)?.completed ?? false,
     };
+    setIsSavingActivity(true);
     const success = await saveActivity(currentTrip.id, activity);
+    setIsSavingActivity(false);
     if (success) {
       setIsEditing(false);
       setFormError(null);
@@ -108,9 +129,23 @@ export default function TripDetailsScreen() {
   }
 
   function confirmDelete(activity: Activity) {
-    Alert.alert('Remove this activity?', `“${activity.title}” will be removed from your plan.`, [
+    Alert.alert('Remove this activity?', `${activity.title} will be removed from your plan.`, [
       { text: 'Keep it', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => void deleteActivity(currentTrip.id, activity.id) },
+    ]);
+  }
+
+  async function removeTrip() {
+    setIsDeletingTrip(true);
+    const success = await deleteTrip(currentTrip.id);
+    setIsDeletingTrip(false);
+    if (success) router.replace('/');
+  }
+
+  function confirmDeleteTrip() {
+    Alert.alert('Delete this trip?', `${currentTrip.destination} and its activities will be removed from this device.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete trip', style: 'destructive', onPress: () => void removeTrip() },
     ]);
   }
 
@@ -120,7 +155,19 @@ export default function TripDetailsScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <Stack.Screen options={{ title: currentTrip.destination }} />
+      <Stack.Screen options={{
+        title: currentTrip.destination,
+        headerRight: () => (
+          <IconButton
+            name={{ ios: 'trash', android: 'delete', web: 'delete' }}
+            label={`Delete trip to ${currentTrip.destination}`}
+            onPress={confirmDeleteTrip}
+            color={palette.danger}
+            background={palette.dangerSurface}
+            disabled={isDeletingTrip}
+          />
+        ),
+      }} />
       <ScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
@@ -223,6 +270,7 @@ export default function TripDetailsScreen() {
                     onValueChange={(_event, date) => {
                       if (pickerTarget === 'date') setActivityDate(toDateKey(date));
                       else setTimeFromDate(date);
+                      setFormError(null);
                       if (Platform.OS === 'android') setPickerTarget(null);
                     }}
                     onDismiss={() => setPickerTarget(null)}
@@ -235,7 +283,11 @@ export default function TripDetailsScreen() {
                 </View>
               ) : null}
               {formError ? <Text accessibilityRole="alert" style={styles.formError}>{formError}</Text> : null}
-              <ActionButton title={editingId ? 'Save changes' : 'Add to itinerary'} onPress={() => void handleSaveActivity()} />
+              <ActionButton
+                title={isSavingActivity ? 'Saving activity…' : editingId ? 'Save changes' : 'Add to itinerary'}
+                onPress={() => void handleSaveActivity()}
+                disabled={isSavingActivity}
+              />
             </View>
           ) : null}
         </View>
